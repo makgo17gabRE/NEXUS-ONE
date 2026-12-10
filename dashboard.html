@@ -13,13 +13,15 @@ button{padding:10px 18px;background:#00ff88;color:black;border:none;border-radiu
 h1{color:#00ff88}
 input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
 .profile{display:flex;gap:15px;align-items:center}
-#pfp{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #00ff88;background:#222}
-.item{display:flex;gap:10px;align-items:center;background:#1a1a1a;padding:10px;border-radius:8px;margin:5px 0}
-.item span{flex:1}
-.del{background:#ff4444;color:white;padding:5px 10px}
-.done{ text-decoration:line-through; opacity:0.5 }
+#pfp{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #00ff88;background:#222;flex-shrink:0}
+.item{display:flex;gap:12px;align-items:center;background:#1a1a1a;padding:12px;border-radius:8px;margin:6px 0}
+.item input[type=checkbox]{width:22px;height:22px;margin:0;flex-shrink:0;accent-color:#00ff88}
+.item span{flex:1;text-align:left}
+.del{background:#ff4444;color:white;padding:6px 12px;flex-shrink:0;width:auto;margin:0}
+.done{text-decoration:line-through;opacity:0.5}
 textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:white;border:1px solid #333;box-sizing:border-box;min-height:80px}
 .small{font-size:13px;opacity:0.7}
+.streak{background:linear-gradient(90deg,#ff6b00,#ffcc00);color:black;padding:15px;border-radius:12px;text-align:center;font-weight:bold;margin-top:20px;font-size:18px}
 </style>
 </head>
 <body>
@@ -27,13 +29,13 @@ textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:whit
 <h2>NEXUS-ONE ⚡</h2>
 <button id="logoutBtn">Logout</button>
 </div>
-
+<div class="streak" id="streakBox">🔥 Streak: 0 days | Today: 0/0 habits</div>
 <div class="card">
 <div class="profile">
 <img id="pfp" src="https://via.placeholder.com/80">
-<div style="flex:1">
+<div style="flex:1;min-width:0">
 <h1 id="welcome" style="margin:0;font-size:22px">Welcome...</h1>
-<p id="emailText" class="small" style="margin:5px 0"></p>
+<p id="emailText" class="small" style="margin:5px 0;word-break:break-all"></p>
 </div>
 </div>
 <h3>✏️ Edit Profile</h3>
@@ -43,19 +45,16 @@ textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:whit
 <button id="savePfp">Save Picture</button>
 <p class="small">Tip: upload a pic to imgur.com / postimages.org and paste the Direct Link here</p>
 </div>
-
 <div class="card">
 <h3>✅ To-Do List</h3>
 <input id="todoInput" placeholder="Add a task...">
 <button id="addTodo">Add Task</button>
 <div id="todoList"></div>
 </div>
-
 <div class="card">
 <h3>📝 Notes</h3>
 <textarea id="notes" placeholder="Write your notes here... they auto-save!"></textarea>
 </div>
-
 <div class="card">
 <h3>🔥 Habit Tracker - Today</h3>
 <div id="habitList"></div>
@@ -63,7 +62,6 @@ textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:whit
 <button id="addHabit">Add Habit</button>
 <p class="small">Tick habits off daily. They reset tomorrow.</p>
 </div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
@@ -78,10 +76,16 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let uid = "";
-let todos = JSON.parse(localStorage.getItem("todos") || "[]");
-let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+let todos = [];
+let habits = [];
 let today = new Date().toDateString();
-
+function updateStreak(){
+  const doneToday = habits.filter(h=>h.lastDone===today).length;
+  let streak = parseInt(localStorage.getItem("streak_"+uid) || "0");
+  let lastStreakDay = localStorage.getItem("streakDay_"+uid) || "";
+  if(doneToday>0 && lastStreakDay!==today){ streak++; localStorage.setItem("streak_"+uid, streak); localStorage.setItem("streakDay_"+uid, today); }
+  document.getElementById("streakBox").textContent = `🔥 Streak: ${streak} days | Today: ${doneToday}/${habits.length} habits`;
+}
 onAuthStateChanged(auth, (user) => {
   if (!user) { window.location.href = "login.html"; return; }
   uid = user.uid;
@@ -91,9 +95,8 @@ onAuthStateChanged(auth, (user) => {
   document.getElementById("emailText").textContent = "Logged in as: " + user.email;
   document.getElementById("pfp").src = user.photoURL || "https://via.placeholder.com/80";
   document.getElementById("notes").value = localStorage.getItem("notes_"+uid) || "";
-  renderTodos(); renderHabits();
+  renderTodos(); renderHabits(); updateStreak();
 });
-
 document.getElementById("saveName").onclick = async () => {
   const n = document.getElementById("newName").value.trim();
   if(!n) return alert("Type a name first");
@@ -113,7 +116,8 @@ function renderTodos(){
   const list = document.getElementById("todoList"); list.innerHTML = "";
   todos.forEach((t,i)=>{
     const d = document.createElement("div"); d.className="item";
-    d.innerHTML = `<input type="checkbox" ${t.done?"checked":""}><span class="${t.done?"done":""}">${t.text}</span><button class="del">X</button>`;
+    d.innerHTML = `<input type="checkbox" ${t.done?"checked":""}><span class="${t.done?"done":""}"></span><button class="del">X</button>`;
+    d.querySelector("span").textContent = t.text;
     d.querySelector("input").onchange = ()=>{ t.done = !t.done; saveTodos(); renderTodos(); };
     d.querySelector(".del").onclick = ()=>{ todos.splice(i,1); saveTodos(); renderTodos(); };
     list.appendChild(d);
@@ -130,15 +134,16 @@ function renderHabits(){
   habits.forEach((h,i)=>{
     const checked = h.lastDone === today;
     const d = document.createElement("div"); d.className="item";
-    d.innerHTML = `<input type="checkbox" ${checked?"checked":""}><span class="${checked?"done":""}">${h.text} ${checked?"🔥":""}</span><button class="del">X</button>`;
-    d.querySelector("input").onchange = ()=>{ h.lastDone = checked ? "" : today; saveHabits(); renderHabits(); };
-    d.querySelector(".del").onclick = ()=>{ habits.splice(i,1); saveHabits(); renderHabits(); };
+    d.innerHTML = `<input type="checkbox" ${checked?"checked":""}><span class="${checked?"done":""}"></span><button class="del">X</button>`;
+    d.querySelector("span").textContent = h.text + (checked?" 🔥":"");
+    d.querySelector("input").onchange = ()=>{ h.lastDone = checked ? "" : today; saveHabits(); renderHabits(); updateStreak(); };
+    d.querySelector(".del").onclick = ()=>{ habits.splice(i,1); saveHabits(); renderHabits(); updateStreak(); };
     list.appendChild(d);
   });
 }
 document.getElementById("addHabit").onclick = ()=>{
   const v = document.getElementById("habitInput").value.trim(); if(!v) return;
-  habits.push({text:v, lastDone:""}); document.getElementById("habitInput").value=""; saveHabits(); renderHabits();
+  habits.push({text:v, lastDone:""}); document.getElementById("habitInput").value=""; saveHabits(); renderHabits(); updateStreak();
 };
 document.getElementById("logoutBtn").onclick = async () => { await signOut(auth); window.location.href = "login.html"; };
 </script>
