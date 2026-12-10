@@ -7,9 +7,19 @@
 <style>
 body{background:#0a0a0a;color:white;font-family:Arial;margin:0;padding:20px}
 .top{display:flex;justify-content:space-between;align-items:center}
-button{padding:10px 18px;background:#ff4444;color:white;border:none;border-radius:8px;font-weight:bold}
+button{padding:10px 18px;background:#00ff88;color:black;border:none;border-radius:8px;font-weight:bold;cursor:pointer}
+#logoutBtn{background:#ff4444;color:white}
 .card{background:#111;padding:20px;border-radius:15px;margin-top:20px;border:1px solid #222}
 h1{color:#00ff88}
+input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
+.profile{display:flex;gap:15px;align-items:center}
+#pfp{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #00ff88;background:#222}
+.item{display:flex;gap:10px;align-items:center;background:#1a1a1a;padding:10px;border-radius:8px;margin:5px 0}
+.item span{flex:1}
+.del{background:#ff4444;color:white;padding:5px 10px}
+.done{ text-decoration:line-through; opacity:0.5 }
+textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:white;border:1px solid #333;box-sizing:border-box;min-height:80px}
+.small{font-size:13px;opacity:0.7}
 </style>
 </head>
 <body>
@@ -17,20 +27,46 @@ h1{color:#00ff88}
 <h2>NEXUS-ONE ⚡</h2>
 <button id="logoutBtn">Logout</button>
 </div>
+
 <div class="card">
-<h1 id="welcome">Welcome...</h1>
-<p id="emailText"></p>
-<p>You're logged in! This is your dashboard. 🔥</p>
+<div class="profile">
+<img id="pfp" src="https://via.placeholder.com/80">
+<div style="flex:1">
+<h1 id="welcome" style="margin:0;font-size:22px">Welcome...</h1>
+<p id="emailText" class="small" style="margin:5px 0"></p>
 </div>
+</div>
+<h3>✏️ Edit Profile</h3>
+<input id="newName" placeholder="New display name">
+<button id="saveName">Save Name</button>
+<input id="pfpUrl" placeholder="Paste profile picture link (image URL)">
+<button id="savePfp">Save Picture</button>
+<p class="small">Tip: upload a pic to imgur.com / postimages.org and paste the Direct Link here</p>
+</div>
+
 <div class="card">
-<h3>Your Stats</h3>
-<p>🔥 Streak: 1 day</p>
-<p>⭐ Level: Beginner</p>
-<p>🎯 Next goal: Build your first feature</p>
+<h3>✅ To-Do List</h3>
+<input id="todoInput" placeholder="Add a task...">
+<button id="addTodo">Add Task</button>
+<div id="todoList"></div>
 </div>
+
+<div class="card">
+<h3>📝 Notes</h3>
+<textarea id="notes" placeholder="Write your notes here... they auto-save!"></textarea>
+</div>
+
+<div class="card">
+<h3>🔥 Habit Tracker - Today</h3>
+<div id="habitList"></div>
+<input id="habitInput" placeholder="Add a habit e.g. Gym, Read, Code...">
+<button id="addHabit">Add Habit</button>
+<p class="small">Tick habits off daily. They reset tomorrow.</p>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAjfL58ekZAV7v2tYtW1zMM6hMjm86jij0",
   authDomain: "nexus-one-68092.firebaseapp.com",
@@ -41,15 +77,70 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+let uid = "";
+let todos = JSON.parse(localStorage.getItem("todos") || "[]");
+let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+let today = new Date().toDateString();
+
 onAuthStateChanged(auth, (user) => {
   if (!user) { window.location.href = "login.html"; return; }
+  uid = user.uid;
+  todos = JSON.parse(localStorage.getItem("todos_"+uid) || "[]");
+  habits = JSON.parse(localStorage.getItem("habits_"+uid) || "[]");
   document.getElementById("welcome").textContent = "Welcome, " + (user.displayName || "Friend") + " 👋";
   document.getElementById("emailText").textContent = "Logged in as: " + user.email;
+  document.getElementById("pfp").src = user.photoURL || "https://via.placeholder.com/80";
+  document.getElementById("notes").value = localStorage.getItem("notes_"+uid) || "";
+  renderTodos(); renderHabits();
 });
-document.getElementById("logoutBtn").onclick = async () => {
-  await signOut(auth);
-  window.location.href = "login.html";
+
+document.getElementById("saveName").onclick = async () => {
+  const n = document.getElementById("newName").value.trim();
+  if(!n) return alert("Type a name first");
+  await updateProfile(auth.currentUser, { displayName: n });
+  document.getElementById("welcome").textContent = "Welcome, " + n + " 👋";
+  alert("Name saved! ✅");
 };
+document.getElementById("savePfp").onclick = async () => {
+  const u = document.getElementById("pfpUrl").value.trim();
+  if(!u) return alert("Paste an image link first");
+  await updateProfile(auth.currentUser, { photoURL: u });
+  document.getElementById("pfp").src = u;
+  alert("Picture saved! ✅");
+};
+function saveTodos(){ localStorage.setItem("todos_"+uid, JSON.stringify(todos)); }
+function renderTodos(){
+  const list = document.getElementById("todoList"); list.innerHTML = "";
+  todos.forEach((t,i)=>{
+    const d = document.createElement("div"); d.className="item";
+    d.innerHTML = `<input type="checkbox" ${t.done?"checked":""}><span class="${t.done?"done":""}">${t.text}</span><button class="del">X</button>`;
+    d.querySelector("input").onchange = ()=>{ t.done = !t.done; saveTodos(); renderTodos(); };
+    d.querySelector(".del").onclick = ()=>{ todos.splice(i,1); saveTodos(); renderTodos(); };
+    list.appendChild(d);
+  });
+}
+document.getElementById("addTodo").onclick = ()=>{
+  const v = document.getElementById("todoInput").value.trim(); if(!v) return;
+  todos.push({text:v, done:false}); document.getElementById("todoInput").value=""; saveTodos(); renderTodos();
+};
+document.getElementById("notes").oninput = (e)=>{ localStorage.setItem("notes_"+uid, e.target.value); };
+function saveHabits(){ localStorage.setItem("habits_"+uid, JSON.stringify(habits)); }
+function renderHabits(){
+  const list = document.getElementById("habitList"); list.innerHTML = "";
+  habits.forEach((h,i)=>{
+    const checked = h.lastDone === today;
+    const d = document.createElement("div"); d.className="item";
+    d.innerHTML = `<input type="checkbox" ${checked?"checked":""}><span class="${checked?"done":""}">${h.text} ${checked?"🔥":""}</span><button class="del">X</button>`;
+    d.querySelector("input").onchange = ()=>{ h.lastDone = checked ? "" : today; saveHabits(); renderHabits(); };
+    d.querySelector(".del").onclick = ()=>{ habits.splice(i,1); saveHabits(); renderHabits(); };
+    list.appendChild(d);
+  });
+}
+document.getElementById("addHabit").onclick = ()=>{
+  const v = document.getElementById("habitInput").value.trim(); if(!v) return;
+  habits.push({text:v, lastDone:""}); document.getElementById("habitInput").value=""; saveHabits(); renderHabits();
+};
+document.getElementById("logoutBtn").onclick = async () => { await signOut(auth); window.location.href = "login.html"; };
 </script>
 </body>
 </html>
