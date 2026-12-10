@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Join NEXUS ONE</title>
 <style>
-body { font-family: Arial; background: #0f172a; color: white; text-align: center; padding: 40px 20px; }
-.box { background: white; color: black; max-width: 350px; margin: auto; padding: 25px; border-radius: 15px; }
-input { width: 90%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #ccc; }
-button { width: 95%; padding: 13px; background: #2563eb; color: white; border: none; border-radius: 8px; font-size: 16px; }
-a { color: #2563eb; }
+body{font-family:Arial;background:#0f172a;color:white;text-align:center;padding:40px 20px}
+.box{background:white;color:black;max-width:350px;margin:auto;padding:25px;border-radius:15px}
+input{width:90%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #ccc}
+button{width:95%;padding:13px;background:#2563eb;color:white;border:none;border-radius:8px;font-size:16px}
+a{color:#2563eb}
 </style>
 </head>
 <body>
@@ -16,12 +16,45 @@ a { color: #2563eb; }
 <p>Join the network</p>
 <div class="box">
 <h2>Create Account</h2>
-<input type="text" placeholder="Full Name"><br>
-<input type="email" placeholder="Email"><br>
-<input type="password" placeholder="Password"><br>
-<button onclick="alert('Welcome to NEXUS ONE! Account created.')">Sign Up</button>
+<input id="name" type="text" placeholder="Full Name"><br>
+<input id="email" type="email" placeholder="Email"><br>
+<input id="password" type="password" placeholder="Password"><br>
+<button id="signupBtn">Sign Up</button>
+<p id="msg"></p>
 <p>Already have an account? <a href="login.html">Login</a></p>
 </div>
 <p><a href="index.html" style="color:white;">← Back to Home</a></p>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAjfL58ekZAV7v2tYtW1zMM6hMjm86jij0",
+  authDomain: "nexus-one-68092.firebaseapp.com",
+  projectId: "nexus-one-68092",
+  storageBucket: "nexus-one-68092.firebasestorage.app",
+  messagingSenderId: "219438458631",
+  appId: "1:219438458631:web:f92874edd45cd4000007a2"
+};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+document.getElementById("signupBtn").onclick = async () => {
+  const name = document.getElementById("name").value;
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+  const msg = document.getElementById("msg");
+  try {
+    const userCred = await createUserWithEmailAndPassword(auth, email, password);
+    await setDoc(doc(db, "users", userCred.user.uid), { name, email, createdAt: new Date().toISOString() });
+    msg.style.color = "green";
+    msg.textContent = "Welcome to NEXUS ONE! Account created.";
+    setTimeout(() => window.location.href = "login.html", 1500);
+  } catch(e) { msg.style.color = "red"; msg.textContent = e.message; }
+};
+</script>
 </body>
 </html>
