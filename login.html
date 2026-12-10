@@ -42,7 +42,7 @@ document.getElementById("loginBtn").onclick = async () => {
     await signInWithEmailAndPassword(auth, email, password);
     msg.style.color = "#00ff88";
     msg.textContent = "Login success! Redirecting...";
-    setTimeout(() => { window.location.href = "index.html"; }, 1000);
+    setTimeout(() => { window.location.href = "dashboard.html"; }, 1000);
   } catch (e) {
     msg.style.color = "red";
     msg.textContent = e.message;
