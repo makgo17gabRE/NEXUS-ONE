@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Offline Chat - NEXUS-ONE</title>
+<style>
+body{background:#0a0a0a;color:white;font-family:Arial;margin:0;padding:15px}
+.top{display:flex;justify-content:space-between;align-items:center}
+a{color:#00ff88;text-decoration:none;font-weight:bold}
+.card{background:#111;padding:15px;border-radius:15px;margin-top:15px;border:1px solid #222}
+#status{padding:10px;border-radius:10px;text-align:center;font-weight:bold;background:#333}
+.online{background:#00c853!important;color:black}
+input,textarea{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
+button{padding:12px 18px;background:#00ff88;color:black;border:none;border-radius:8px;font-weight:bold;cursor:pointer;width:100%;margin:5px 0}
+#chatBox{height:300px;overflow-y:auto;background:#000;padding:10px;border-radius:10px}
+.msg{padding:8px 12px;border-radius:12px;margin:6px 0;max-width:85%;word-break:break-word}
+.me{background:#00ff88;color:black;margin-left:auto;text-align:right}
+.friend{background:#222}
+.small{font-size:11px;opacity:0.6}
+textarea{height:70px}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+</style>
+</head>
+<body>
+<div class="top"><a href="dashboard.html">← Dashboard</a><h3>NEXUS-ONE Chat 💬</h3></div>
+<div id="status">🟡 OFFLINE - Messages will be saved</div>
+
+<div class="card">
+<h3>🏠 Room</h3>
+<input id="roomCode" placeholder="Room code e.g. NEXUS-123">
+<button id="joinBtn">Join / Create Room</button>
+<p class="small">Share this code with your friend. Both join the SAME code.</p>
+</div>
+
+<div class="card">
+<h3>🔗 Connect to Friend Nearby (No Internet)</h3>
+<p class="small">1. Person A taps Create Offer, copies code, sends it to friend via Bluetooth / hotspot / typing.<br>2. Person B pastes it, taps Join With Offer, copies Answer code back.<br>3. Person A pastes Answer, taps Complete Connection.</p>
+<button id="makeOffer">1. Create Offer Code (Person A)</button>
+<textarea id="offerOut" placeholder="Your Offer code will appear here - copy it"></textarea>
+<input id="offerIn" placeholder="Paste friend's Offer code here (Person B)">
+<button id="acceptOffer">2. Join With Offer (Person B)</button>
+<textarea id="answerOut" placeholder="Your Answer code will appear here - copy it back"></textarea>
+<input id="answerIn" placeholder="Paste friend's Answer code here (Person A)">
+<button id="completeBtn">3. Complete Connection (Person A)</button>
+</div>
+
+<div class="card">
+<div id="chatBox"></div>
+<div class="row"><input id="msgInput" placeholder="Type message... offline works too!"><button id="sendBtn" style="width:auto">Send</button></div>
+<p class="small">⏳ = Saved offline, will send when connected &nbsp; ✅ = Sent</p>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+const firebaseConfig = { apiKey: "AIzaSyAjfL58ekZAV7v2tYtW1zMM6hMjm86jij0", authDomain: "nexus-one-68092.firebaseapp.com", projectId: "nexus-one-68092", storageBucket: "nexus-one-68092.firebasestorage.app", messagingSenderId: "219438458631", appId: "1:219438458631:web:f92874edd45cd4000007a2" };
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+let myName = "Friend", room = "NEXUS-123", pc = null, dc = null;
+let msgs = [];
+onAuthStateChanged(auth, (u)=>{ if(!u){ location.href="login.html"; return; } myName = u.displayName || u.email.split("@")[0]; });
+function save(){ localStorage.setItem("chat_"+room, JSON.stringify(msgs)); }
+function load(){ msgs = JSON.parse(localStorage.getItem("chat_"+room) || "[]"); render(); }
+function render(){
+  const box = document.getElementById("chatBox"); box.innerHTML="";
+  msgs.forEach(m=>{
+    const d = document.createElement("div"); d.className = "msg " + (m.from===myName?"me":"friend");
+    d.innerHTML = `<b>${m.from}</b><br>${m.text}<br><span class="small">${m.status==="waiting"?"⏳ Waiting...":"✅ Sent"} • ${m.time}</span>`;
+    box.appendChild(d);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+function setStatus(online){
+  const s = document.getElementById("status");
+  s.textContent = online ? "🟢 CONNECTED to friend - chatting live!" : "🟡 OFFLINE - Messages will be saved";
+  s.className = online ? "online" : "";
+}
+function setupDC(){
+  dc.onopen = ()=>{ setStatus(true); msgs.forEach(m=>{ if(m.status==="waiting"){ dc.send(JSON.stringify(m)); m.status="sent"; } }); save(); render(); };
+  dc.onmessage = (e)=>{ const m = JSON.parse(e.data); m.status="sent"; msgs.push(m); save(); render(); };
+  dc.onclose = ()=> setStatus(false);
+}
+document.getElementById("joinBtn").onclick = ()=>{
+  room = document.getElementById("roomCode").value.trim() || "NEXUS-123";
+  load(); alert("Joined room: " + room + "\nMessages are saved offline on this phone.");
+};
+document.getElementById("makeOffer").onclick = async ()=>{
+  pc = new RTCPeerConnection(); dc = pc.createDataChannel("chat"); setupDC();
+  const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+  pc.onicecandidate = ()=>{ if(pc.iceGatheringState==="complete") document.getElementById("offerOut").value = btoa(JSON.stringify(pc.localDescription)); };
+};
+document.getElementById("acceptOffer").onclick = async ()=>{
+  try{
+    const offer = JSON.parse(atob(document.getElementById("offerIn").value.trim()));
+    pc = new RTCPeerConnection(); pc.ondatachannel = (e)=>{ dc = e.channel; setupDC(); };
+    await pc.setRemoteDescription(offer);
+    const ans = await pc.createAnswer(); await pc.setLocalDescription(ans);
+    pc.onicecandidate = ()=>{ if(pc.iceGatheringState==="complete") document.getElementById("answerOut").value = btoa(JSON.stringify(pc.localDescription)); };
+    alert("Answer created! Copy it back to Person A.");
+  }catch(e){ alert("Invalid offer code. Copy the full code."); }
+};
+document.getElementById("completeBtn").onclick = async ()=>{
+  try{ await pc.setRemoteDescription(JSON.parse(atob(document.getElementById("answerIn").value.trim()))); alert("Connecting..."); }catch(e){ alert("Invalid answer code."); }
+};
+function sendMsg(){
+  const inp = document.getElementById("msgInput"); const text = inp.value.trim(); if(!text) return;
+  const m = { from: myName, text, time: new Date().toLocaleTimeString(), status: "waiting" };
+  if(dc && dc.readyState==="open"){ dc.send(JSON.stringify(m)); m.status="sent"; }
+  msgs.push(m); save(); render(); inp.value="";
+}
+document.getElementById("sendBtn").onclick = sendMsg;
+document.getElementById("msgInput").onkeydown = (e)=>{ if(e.key==="Enter") sendMsg(); };
+load();
+</script>
+</body>
+</html>
