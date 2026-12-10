@@ -1,35 +1,30 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Join NEXUS ONE</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign Up - NEXUS-ONE</title>
 <style>
-body{font-family:Arial;background:#0f172a;color:white;text-align:center;padding:40px 20px}
-.box{background:white;color:black;max-width:350px;margin:auto;padding:25px;border-radius:15px}
-input{width:90%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #ccc}
-button{width:95%;padding:13px;background:#2563eb;color:white;border:none;border-radius:8px;font-size:16px}
-a{color:#2563eb}
+body{background:#0a0a0a;color:white;font-family:Arial;display:flex;justify-content:center;align-items:center;height:100vh;margin:0}
+.box{background:#111;padding:30px;border-radius:15px;width:90%;max-width:350px;text-align:center;border:1px solid #222}
+input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
+button{width:100%;padding:12px;background:#00ff88;color:black;border:none;border-radius:8px;font-weight:bold;font-size:16px;margin-top:10px}
+a{color:#00ff88;text-decoration:none;font-size:14px}
 </style>
 </head>
 <body>
-<h1>NEXUS ONE</h1>
-<p>Join the network</p>
 <div class="box">
-<h2>Create Account</h2>
-<input id="name" type="text" placeholder="Full Name"><br>
-<input id="email" type="email" placeholder="Email"><br>
-<input id="password" type="password" placeholder="Password"><br>
+<h2>Create Account 🚀</h2>
+<input id="name" type="text" placeholder="Full Name">
+<input id="email" type="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
 <button id="signupBtn">Sign Up</button>
+<p><a href="login.html">Already have account? Login</a></p>
 <p id="msg"></p>
-<p>Already have an account? <a href="login.html">Login</a></p>
 </div>
-<p><a href="index.html" style="color:white;">← Back to Home</a></p>
-
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 const firebaseConfig = {
   apiKey: "AIzaSyAjfL58ekZAV7v2tYtW1zMM6hMjm86jij0",
   authDomain: "nexus-one-68092.firebaseapp.com",
@@ -40,20 +35,21 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-const db = getFirestore(app);
-
 document.getElementById("signupBtn").onclick = async () => {
   const name = document.getElementById("name").value;
   const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
   const msg = document.getElementById("msg");
   try {
-    const userCred = await createUserWithEmailAndPassword(auth, email, password);
-    await setDoc(doc(db, "users", userCred.user.uid), { name, email, createdAt: new Date().toISOString() });
-    msg.style.color = "green";
-    msg.textContent = "Welcome to NEXUS ONE! Account created.";
-    setTimeout(() => window.location.href = "login.html", 1500);
-  } catch(e) { msg.style.color = "red"; msg.textContent = e.message; }
+    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    await updateProfile(userCredential.user, { displayName: name });
+    msg.style.color = "#00ff88";
+    msg.textContent = "Account created! Redirecting...";
+    setTimeout(() => { window.location.href = "login.html"; }, 1000);
+  } catch (e) {
+    msg.style.color = "red";
+    msg.textContent = e.message;
+  }
 };
 </script>
 </body>
