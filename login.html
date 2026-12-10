@@ -21,23 +21,19 @@ a{color:#00ff88;text-decoration:none;font-size:14px}
 <p><a href="signup.html">No account? Sign up</a></p>
 <p id="msg"></p>
 </div>
-
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
-
 const firebaseConfig = {
-  apiKey: "AIzaSyDq6LzPpQ7t9v8wXyZ1234567890AbCdEfG",
-  authDomain: "nexus-one-app.firebaseapp.com",
-  projectId: "nexus-one-app",
-  storageBucket: "nexus-one-app.appspot.com",
-  messagingSenderId: "123456789012",
-  appId: "1:123456789012:web:abcdef1234567890"
+  apiKey: "AIzaSyAjfL58ekZAV7v2tYtW1zMM6hMjm86jij0",
+  authDomain: "nexus-one-68092.firebaseapp.com",
+  projectId: "nexus-one-68092",
+  storageBucket: "nexus-one-68092.firebasestorage.app",
+  messagingSenderId: "219438458631",
+  appId: "1:219438458631:web:f92874edd45cd4000007a2"
 };
-
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-
 document.getElementById("loginBtn").onclick = async () => {
   const email = document.getElementById("email").value;
   const password = document.getElementById("password").value;
