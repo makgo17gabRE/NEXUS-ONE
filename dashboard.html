@@ -11,7 +11,7 @@ button{padding:10px 18px;background:#00ff88;color:black;border:none;border-radiu
 #logoutBtn{background:#ff4444;color:white}
 .card{background:#111;padding:20px;border-radius:15px;margin-top:20px;border:1px solid #222}
 h1{color:#00ff88}
-input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
+input,select{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:white;box-sizing:border-box}
 .profile{display:flex;gap:15px;align-items:center}
 #pfp{width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #00ff88;background:#222;flex-shrink:0}
 .item{display:flex;gap:12px;align-items:center;background:#1a1a1a;padding:12px;border-radius:8px;margin:6px 0}
@@ -22,6 +22,12 @@ input{width:100%;padding:12px;margin:8px 0;border-radius:8px;border:1px solid #3
 textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:white;border:1px solid #333;box-sizing:border-box;min-height:80px}
 .small{font-size:13px;opacity:0.7}
 .streak{background:linear-gradient(90deg,#ff6b00,#ffcc00);color:black;padding:15px;border-radius:12px;text-align:center;font-weight:bold;margin-top:20px;font-size:18px}
+.money-box{background:linear-gradient(90deg,#00c853,#00e676);color:black;padding:18px;border-radius:12px;text-align:center}
+.money-box h2{margin:0;font-size:32px}
+.money-row{display:flex;gap:10px;text-align:center;margin-top:10px}
+.money-row div{flex:1;background:#1a1a1a;color:white;padding:10px;border-radius:10px}
+.plus{color:#00ff88;font-weight:bold}
+.minus{color:#ff4444;font-weight:bold}
 </style>
 </head>
 <body>
@@ -45,6 +51,21 @@ textarea{width:100%;padding:12px;border-radius:8px;background:#1a1a1a;color:whit
 <button id="savePfp">Save Picture</button>
 <p class="small">Tip: upload a pic to imgur.com / postimages.org and paste the Direct Link here</p>
 </div>
+
+<div class="card">
+<h3>💰 Money Tracker</h3>
+<div class="money-box"><div class="small" style="opacity:0.8">YOUR BALANCE</div><h2 id="balance">R 0.00</h2></div>
+<div class="money-row">
+<div><div class="small">Income</div><div class="plus" id="totalIn">+ R 0</div></div>
+<div><div class="small">Spent</div><div class="minus" id="totalOut">- R 0</div></div>
+</div>
+<input id="moneyDesc" placeholder="What for? e.g. Lunch, Salary, Taxi">
+<input id="moneyAmount" type="number" placeholder="Amount e.g. 50">
+<select id="moneyType"><option value="in">💵 Money In (Income)</option><option value="out">💸 Money Out (Expense)</option></select>
+<button id="addMoney">Add Transaction</button>
+<div id="moneyList"></div>
+</div>
+
 <div class="card">
 <h3>✅ To-Do List</h3>
 <input id="todoInput" placeholder="Add a task...">
@@ -75,9 +96,7 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-let uid = "";
-let todos = [];
-let habits = [];
+let uid = ""; let todos = []; let habits = []; let money = [];
 let today = new Date().toDateString();
 function updateStreak(){
   const doneToday = habits.filter(h=>h.lastDone===today).length;
@@ -91,11 +110,12 @@ onAuthStateChanged(auth, (user) => {
   uid = user.uid;
   todos = JSON.parse(localStorage.getItem("todos_"+uid) || "[]");
   habits = JSON.parse(localStorage.getItem("habits_"+uid) || "[]");
+  money = JSON.parse(localStorage.getItem("money_"+uid) || "[]");
   document.getElementById("welcome").textContent = "Welcome, " + (user.displayName || "Friend") + " 👋";
   document.getElementById("emailText").textContent = "Logged in as: " + user.email;
   document.getElementById("pfp").src = user.photoURL || "https://via.placeholder.com/80";
   document.getElementById("notes").value = localStorage.getItem("notes_"+uid) || "";
-  renderTodos(); renderHabits(); updateStreak();
+  renderTodos(); renderHabits(); updateStreak(); renderMoney();
 });
 document.getElementById("saveName").onclick = async () => {
   const n = document.getElementById("newName").value.trim();
@@ -144,6 +164,33 @@ function renderHabits(){
 document.getElementById("addHabit").onclick = ()=>{
   const v = document.getElementById("habitInput").value.trim(); if(!v) return;
   habits.push({text:v, lastDone:""}); document.getElementById("habitInput").value=""; saveHabits(); renderHabits(); updateStreak();
+};
+function saveMoney(){ localStorage.setItem("money_"+uid, JSON.stringify(money)); }
+function renderMoney(){
+  let bal=0, inc=0, out=0;
+  money.forEach(m=>{ if(m.type==="in"){bal+=m.amount; inc+=m.amount;} else {bal-=m.amount; out+=m.amount;} });
+  document.getElementById("balance").textContent = "R " + bal.toFixed(2);
+  document.getElementById("totalIn").textContent = "+ R " + inc.toFixed(2);
+  document.getElementById("totalOut").textContent = "- R " + out.toFixed(2);
+  const list = document.getElementById("moneyList"); list.innerHTML="";
+  [...money].reverse().forEach((m)=>{
+    const idx = money.indexOf(m);
+    const d = document.createElement("div"); d.className="item";
+    d.innerHTML = `<span></span><b class="${m.type==="in"?"plus":"minus"}"></b><button class="del">X</button>`;
+    d.querySelector("span").textContent = m.desc;
+    d.querySelector("b").textContent = (m.type==="in"?"+ R ":"- R ") + m.amount.toFixed(2);
+    d.querySelector(".del").onclick = ()=>{ money.splice(idx,1); saveMoney(); renderMoney(); };
+    list.appendChild(d);
+  });
+}
+document.getElementById("addMoney").onclick = ()=>{
+  const desc = document.getElementById("moneyDesc").value.trim();
+  const amt = parseFloat(document.getElementById("moneyAmount").value);
+  const type = document.getElementById("moneyType").value;
+  if(!desc || !amt) return alert("Type what for + amount");
+  money.push({desc, amount:amt, type});
+  document.getElementById("moneyDesc").value=""; document.getElementById("moneyAmount").value="";
+  saveMoney(); renderMoney();
 };
 document.getElementById("logoutBtn").onclick = async () => { await signOut(auth); window.location.href = "login.html"; };
 </script>
